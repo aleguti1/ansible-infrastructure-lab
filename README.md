@@ -25,8 +25,10 @@ This lab uses Oracle VirtualBox for virtualization. Each VM is configured with a
 - Encrypted credential management using Ansible Vault
 - Internal DNS configuration for intranet access
 - AD OU, Security Group, and user management
+- Automated Zabbix server deployment, including PostgreSQL database initialization and Nginx configuration
 
 ## Planned Capabilities
 
-- Infrastructure monitoring
+- Automated Zabbix frontend configuration
+- Infrastructure monitoring of Linux and Windows systems
 - More streamlined bootstrap process/fewer manual steps

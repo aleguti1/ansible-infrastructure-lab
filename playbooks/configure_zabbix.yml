@@ -74,4 +74,41 @@
             line: "DBPassword={{ vault_zabbix_db_password }}"
             state: present
           no_log: true
+      notify: Restart Zabbix server  # Will restart when zabbix_server.conf has changed
 
+    - name: Ensure Zabbix server is running and enabled
+      ansible.builtin.systemd_service:
+        name: zabbix-server
+        state: started
+        enabled: true
+
+    - name: Ensure the default Nginx site is disabled
+      ansible.builtin.file:
+        state: absent
+        path: /etc/nginx/sites-enabled/default
+      notify: Reload Nginx
+
+    - name: Ensure Nginx is listening on port 80
+      ansible.builtin.lineinfile:
+        path: /etc/zabbix/nginx.conf
+        regexp: '^\s*listen\s+'
+        line: '        listen 80;'
+        state: present
+        insertafter: '^\s*server\s*\{'
+      notify: Reload Nginx
+
+    - name: Validate Nginx configuration  # If this fails (invalid config), Reload Nginx handler won't run
+      ansible.builtin.command:
+        cmd: nginx -t
+      changed_when: false  # Reports task as OK instead of changed
+
+  handlers:
+    - name: Restart Zabbix server
+      ansible.builtin.systemd_service:
+        name: zabbix_server
+        state: restarted
+
+    - name: Reload Nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
