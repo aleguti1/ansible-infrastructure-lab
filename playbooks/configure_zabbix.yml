@@ -102,6 +102,15 @@
         cmd: nginx -t
       changed_when: false  # Reports task as OK instead of changed
 
+    - name: Configure Zabbix frontend
+      ansible.builtin.template:
+        src: ../templates/zabbix.conf.php.j2
+        dest: /etc/zabbix/web/zabbix.conf.php
+        owner: root
+        group: www-data  # Ensures PHP-FPM can access it
+        mode: '0640'
+      no_log: true
+
   handlers:
     - name: Restart Zabbix server
       ansible.builtin.systemd_service:
