@@ -1,8 +1,10 @@
 ---
 # The main YAML file to configure the entire system
-# linux01 configuration
+# General Linux configuration
 - import_playbook: playbooks/packages.yml
 - import_playbook: playbooks/services.yml
+
+# Web server configuration (linux01)
 - import_playbook: playbooks/deploy_portal.yml
 
 # dc01 configuration
@@ -10,3 +12,6 @@
 - import_playbook: playbooks/promote_dc.yml
 - import_playbook: playbooks/configure_dns.yml
 - import_playbook: playbooks/configure_ad.yml
+
+# Zabbix configuration (linux02)
+- import_playbook: playbooks/deploy_zabbix.yml
