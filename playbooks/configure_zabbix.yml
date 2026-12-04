@@ -2,122 +2,48 @@
 - name: Configure Zabbix
   hosts: monitoring_servers
   gather_facts: false
-  become: true
+
+  vars:
+    ansible_network_os: community.zabbix.zabbix
+    ansible_connection: httpapi
+    ansible_httpapi_port: 80
+    ansible_httpapi_use_ssl: false
+    ansible_zabbix_url_path: ""
+    ansible_user: Admin  # Overrides localadmin from inventory.ini
+    ansible_httpapi_pass: "{{ vault_zabbix_admin_password }}"
+    zabbix_default_password: zabbix
 
   tasks:
-    - name: Create Zabbix database user
-      become_user: postgres
-      community.postgresql.postgresql_user:
-        name: zabbix
-        password: "{{ vault_zabbix_db_password }}"
-        state: present
+    - name: Test authentication with the intended password
+      community.zabbix.zabbix_user_info:
+        username: Admin
+      register: zabbix_login
+      failed_when: false
       no_log: true
 
-    - name: Create Zabbix database
-      become_user: postgres
-      community.postgresql.postgresql_db:
-        name: zabbix
-        owner: zabbix
-        encoding: UTF8
-        template: template0
-        state: present
+    - name: Reset Zabbix API connection  # Prevents Ansible from reusing the previous connection
+      ansible.builtin.meta: reset_connection
 
-    - name: Check whether the tables already exist
-      become_user: zabbix
-      community.postgresql.postgresql_query:
-        login_db: zabbix
-        login_user: zabbix
-        query: >
-          SELECT COUNT(*)
-          FROM information_schema.tables
-          WHERE table_schema = 'public';
-      register: num_tables
-      changed_when: false
-
-    # This task is not idempotent, so it should only execute if the tables don't exist yet
-    - name: Import initial schema and data for Zabbix database
-      become_user: zabbix
-      community.postgresql.postgresql_db:
-        name: zabbix
-        login_user: zabbix
-        state: restore
-        target: /usr/share/zabbix/sql-scripts/postgresql/server.sql.gz
-      when: num_tables.query_result[0]['count'] == 0
-
-    - name: Configure zabbix_server.conf
+    - name: Configure initial Zabbix admin password  # If intended password did not work
+      when: zabbix_login.zabbix_user is not defined
       block:
-        - name: Ensure DBName is set to zabbix
-          ansible.builtin.lineinfile:
-            path: /etc/zabbix/zabbix_server.conf
-            regexp: '^DBName='
-            line: DBName=zabbix
-            state: present
+        - name: Test authentication with the default password
+          community.zabbix.zabbix_user_info:
+            username: Admin
+          vars:  # Overrides play-level password variable
+            ansible_httpapi_pass: "{{ zabbix_default_password }}"
+          no_log: false
 
-        - name: Ensure DBUser is set to zabbix
-          ansible.builtin.lineinfile:
-            path: /etc/zabbix/zabbix_server.conf
-            regexp: '^DBUser='
-            line: DBUser=zabbix
+        - name: Set admin password to the intended password
+          community.zabbix.zabbix_user:
+            username: Admin
+            current_passwd: "{{ zabbix_default_password }}"
+            passwd: "{{ vault_zabbix_admin_password }}"
+            override_passwd: true
+            usrgrps:  # Maintain existing groups; this is required due to state=present
+              - Zabbix administrators
+              - Internal
             state: present
-
-        - name: Ensure DBHost is set to localhost
-          ansible.builtin.lineinfile:
-            path: /etc/zabbix/zabbix_server.conf
-            regexp: '^DBHost='
-            line: DBHost=localhost
-            state: present
-
-        - name: Ensure DBPassword is set
-          ansible.builtin.lineinfile:
-            path: /etc/zabbix/zabbix_server.conf
-            regexp: '^DBPassword='
-            line: "DBPassword={{ vault_zabbix_db_password }}"
-            state: present
+          vars:
+            ansible_httpapi_pass: "{{ zabbix_default_password }}"
           no_log: true
-      notify: Restart Zabbix server  # Will restart when zabbix_server.conf has changed
-
-    - name: Ensure Zabbix server is running and enabled
-      ansible.builtin.systemd_service:
-        name: zabbix-server
-        state: started
-        enabled: true
-
-    - name: Ensure the default Nginx site is disabled
-      ansible.builtin.file:
-        state: absent
-        path: /etc/nginx/sites-enabled/default
-      notify: Reload Nginx
-
-    - name: Ensure Nginx is listening on port 80
-      ansible.builtin.lineinfile:
-        path: /etc/zabbix/nginx.conf
-        regexp: '^\s*listen\s+'
-        line: '        listen 80;'
-        state: present
-        insertafter: '^\s*server\s*\{'
-      notify: Reload Nginx
-
-    - name: Validate Nginx configuration  # If this fails (invalid config), Reload Nginx handler won't run
-      ansible.builtin.command:
-        cmd: nginx -t
-      changed_when: false  # Reports task as OK instead of changed
-
-    - name: Configure Zabbix frontend
-      ansible.builtin.template:
-        src: ../templates/zabbix.conf.php.j2
-        dest: /etc/zabbix/web/zabbix.conf.php
-        owner: root
-        group: www-data  # Ensures PHP-FPM can access it
-        mode: '0640'
-      no_log: true
-
-  handlers:
-    - name: Restart Zabbix server
-      ansible.builtin.systemd_service:
-        name: zabbix_server
-        state: restarted
-
-    - name: Reload Nginx
-      ansible.builtin.systemd_service:
-        name: nginx
-        state: reloaded
