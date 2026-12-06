@@ -1,0 +1,41 @@
+---
+- name: Configure Zabbix agents on Linux machines
+  hosts: linux
+  become: true
+
+  tasks:
+    - name: Configure zabbix_agentd.conf
+      block:
+        - name: Ensure server IP is correct
+          ansible.builtin.lineinfile:
+            path: /etc/zabbix/zabbix_agentd.conf
+            regexp: '^Server='
+            line: 'Server=192.168.2.12'
+            state: present
+
+        - name: Comment out ServerActive
+          ansible.builtin.lineinfile:
+            path: /etc/zabbix/zabbix_agentd.conf
+            regexp: '^#?ServerActive='
+            line: '#ServerActive='
+            state: present
+
+        - name: Ensure the hostname is correct
+          ansible.builtin.lineinfile:
+            path: /etc/zabbix/zabbix_agentd.conf
+            regexp: '^Hostname='
+            line: "Hostname={{ inventory_hostname }}"
+            state: present
+      notify: Restart Zabbix agent
+
+    - name: Ensure Zabbix agent is running and enabled
+      ansible.builtin.systemd_service:
+        name: zabbix-agent
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart Zabbix agent
+      ansible.builtin.systemd_service:
+        name: zabbix-agent
+        state: restarted

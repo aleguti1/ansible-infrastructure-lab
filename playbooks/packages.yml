@@ -19,6 +19,17 @@
         update_cache: true
         cache_valid_time: 3600  # 1 hour
 
+    - name: Install Zabbix repository configuration
+      ansible.builtin.apt:
+        deb: https://repo.zabbix.com/zabbix/8.0/release/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_8.0+ubuntu26.04_all.deb
+        state: present
+
+    - name: Ensure Zabbix agent is installed
+      ansible.builtin.apt:
+        name: zabbix-agent
+        state: present
+        update_cache: true
+
 - name: Install web server packages
   hosts: web_servers
   become: true
@@ -34,10 +45,6 @@
   become: true
 
   tasks:
-    - name: Install Zabbix repository configuration
-      ansible.builtin.apt:
-        deb: https://repo.zabbix.com/zabbix/8.0/release/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_8.0+ubuntu26.04_all.deb
-        state: present
 
     - name: Install Zabbix packages
       ansible.builtin.apt:
@@ -47,7 +54,6 @@
           - php8.5-pgsql
           - zabbix-nginx-conf
           - zabbix-sql-scripts
-          - zabbix-agent
           # Required to allow Ansible to communicate with postgresql:
           - postgresql
           - python3-psycopg2  
