@@ -13,5 +13,7 @@
 - import_playbook: playbooks/configure_dns.yml
 - import_playbook: playbooks/configure_ad.yml
 
-# Zabbix configuration (linux02)
+# Zabbix configuration
 - import_playbook: playbooks/deploy_zabbix.yml
+- import_playbook: playbooks/configure_zabbix_agents.yml
+- import_playbook: playbooks/configure_zabbix.yml

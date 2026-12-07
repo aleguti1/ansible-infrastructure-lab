@@ -47,3 +47,48 @@
           vars:
             ansible_httpapi_pass: "{{ zabbix_default_password }}"
           no_log: true
+
+    - name: Ensure host groups exist
+      community.zabbix.zabbix_group:
+        host_groups:
+          - Linux nodes
+        state: present
+
+    - name: Register linux01 in Zabbix
+      community.zabbix.zabbix_host:
+        host_name: linux01
+        host_groups:
+          - Linux nodes
+        link_templates:
+          - Linux by Zabbix agent
+        status: enabled
+        state: present
+        monitored_by: zabbix_server
+        interfaces:
+          - type: 1
+            main: 1
+            useip: 1
+            ip: 192.168.2.11
+            dns: ""
+            port: "10050"
+
+    - name: Configure existing Zabbix server host (linux02)
+      community.zabbix.zabbix_host:
+        host_name: Zabbix server  # Default host created during Zabbix installation
+        visible_name: linux02
+        host_groups:
+          - Linux nodes
+          - Zabbix servers
+        link_templates:
+          - Linux by Zabbix agent
+          - Zabbix server health   
+        status: enabled
+        state: present
+        monitored_by: zabbix_server
+        interfaces:
+          - type: 1
+            main: 1
+            useip: 1
+            ip: 192.168.2.12
+            dns: ""
+            port: "10050"
