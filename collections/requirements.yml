@@ -10,3 +10,5 @@ collections:
     version: 4.3.0
   - name: ansible.netcommon
     version: 8.8.0
+  - name: community.windows
+    version: 3.3.0

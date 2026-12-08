@@ -39,3 +39,43 @@
       ansible.builtin.systemd_service:
         name: zabbix-agent
         state: restarted
+
+- name: Configure Zabbix agents on Windows machines
+  hosts: windows
+
+  tasks:
+    - name: Configure zabbix_agentd.conf
+      block:
+        - name: Ensure server IP is correct
+          community.windows.win_lineinfile:
+            path: "C:\\Program Files\\Zabbix Agent\\zabbix_agentd.conf"
+            regexp: '^Server='
+            line: 'Server=192.168.2.12'
+            state: present
+
+        - name: Comment out ServerActive
+          community.windows.win_lineinfile:
+            path: "C:\\Program Files\\Zabbix Agent\\zabbix_agentd.conf"
+            regexp: '^#?ServerActive='
+            line: '#ServerActive='
+            state: present
+
+        - name: Ensure the hostname is correct
+          community.windows.win_lineinfile:
+            path: "C:\\Program Files\\Zabbix Agent\\zabbix_agentd.conf"
+            regexp: '^Hostname='
+            line: "Hostname={{ inventory_hostname }}"
+            state: present
+      notify: Restart Zabbix agent
+
+    - name: Ensure Zabbix agent is running and enabled
+      ansible.windows.win_service:
+        name: Zabbix Agent
+        state: started
+        start_mode: auto
+
+  handlers:
+    - name: Restart Zabbix agent
+      ansible.windows.win_service:
+        name: Zabbix Agent
+        state: restarted

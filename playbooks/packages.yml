@@ -60,3 +60,15 @@
           - libpq-dev
         state: present
         update_cache: true
+
+- name: Install packages on Windows hosts
+  hosts: windows
+
+  tasks:
+    - name: Install Zabbix agent on Windows hosts
+      ansible.windows.win_package:
+        path: https://cdn.zabbix.com/zabbix/binaries/stable/8.0/8.0.0/zabbix_agent-8.0.0-windows-amd64-openssl.msi
+        arguments: >-
+          SERVER=192.168.2.12
+          DONOTSTART=1
+        state: present
