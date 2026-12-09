@@ -52,6 +52,7 @@
       community.zabbix.zabbix_group:
         host_groups:
           - Linux nodes
+          - Windows nodes
         state: present
 
     - name: Register linux01 in Zabbix
@@ -81,7 +82,7 @@
           - Zabbix servers
         link_templates:
           - Linux by Zabbix agent
-          - Zabbix server health   
+          - Zabbix server health
         status: enabled
         state: present
         monitored_by: zabbix_server
@@ -90,5 +91,23 @@
             main: 1
             useip: 1
             ip: 192.168.2.12
+            dns: ""
+            port: "10050"
+
+    - name: Register dc01 in Zabbix
+      community.zabbix.zabbix_host:
+        host_name: dc01
+        host_groups:
+          - Windows nodes
+        link_templates:
+          - Windows by Zabbix agent
+        status: enabled
+        state: present
+        monitored_by: zabbix_server
+        interfaces:
+          - type: 1
+            main: 1
+            useip: 1
+            ip: 192.168.2.10
             dns: ""
             port: "10050"
