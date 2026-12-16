@@ -1,76 +1,100 @@
 #!/bin/bash
+set -e
 
-# The user can either specify an interface or indicate that they want the script to detect it
+# The user must specify an interface (or auto) and an IPv4 address
 interface="${1:-}"
+ip_address="${2:-}"
+
+DNS_SERVER="192.168.2.10"
+DNS_DOMAIN="~halcyon.internal"
+
+if [[ -z "$interface" || -z "$ip_address" ]]; then
+    echo "Usage: $0 <interface|auto> <IPv4_address/CIDR>"
+    echo
+    echo "Detect interface automatically:"
+    echo "  $0 auto 192.168.2.11/24"
+    echo
+    echo "Use specified interface:"
+    echo "  $0 enp0s8 192.168.2.11/24"
+    exit 1
+fi
 
 case "$interface" in
-    "") 
-        echo -e "Example usage:\n"
-        echo -e "Detect interface automatically:\n    ./scripts/configure-network.sh auto\n"
-        echo -e "Use specified interface:\n    ./scripts/configure-network.sh enp0s8"
-        exit 1
-        ;;
     auto)
-        # We want to find if there's an interface without an IPv4 address
-        # as the NAT interface should already have one by default
         interface=""
-        candidates=()  # Interfaces that may be the one we want to configure
+        candidates=()
+
         for path in /sys/class/net/*; do
             iface="${path##*/}"
+
             # Skip the loopback interface
             [[ "$iface" == "lo" ]] && continue
 
-            # Check whether this interface is already using the intended IP
-            if ip -4 addr show dev "$iface" | grep -Fq "inet 192.168.2.1/24"; then
+            # Check whether the intended IP is already assigned
+            if ip -4 -o addr show dev "$iface" |
+                awk '{print $4}' |
+                grep -Fxq "$ip_address"; then
                 interface="$iface"
                 break
             fi
 
-            # Otherwise, check whether this interface has no IPv4 address
+            # Find interfaces without an IPv4 address
             if ! ip -4 addr show dev "$iface" | grep -q "inet "; then
                 candidates+=("$iface")
             fi
         done
 
-        if [[ -z "$interface" ]]; then  # If no interface that already has this IP was found, check the candidates (unconfigured interfaces)
-            if [[ "${#candidates[@]}" -eq 1 ]]; then  # If only one candidate was found, choose it
+        if [[ -z "$interface" ]]; then
+            if [[ "${#candidates[@]}" -eq 1 ]]; then
                 interface="${candidates[0]}"
-            elif [[ "${#candidates[@]}" -gt 1 ]]; then  # If there were multiple candidates, prompt the user to select an interface manually
+            elif [[ "${#candidates[@]}" -gt 1 ]]; then
                 echo "Multiple unconfigured interfaces found:"
                 printf '%s\n' "${candidates[@]}"
-                echo -e "Please specify the interface manually. Example:\n    ./scripts/configure-network.sh ${candidates[0]}"
+                echo "Please specify the interface manually."
+                exit 1
+            else
+                echo "No suitable interface could be found."
+                echo "Current interfaces:"
+                ip -br addr
                 exit 1
             fi
         fi
-        
         ;;
-    *)  # User-specified interface
-        valid_interface=false  # Does the interface exist?
-        for iface in $(ls /sys/class/net); do
-            if [[ "$interface" == "$iface" ]]; then
-                valid_interface=true
-                break
-            fi
-        done
-        if [[ "$valid_interface" == false ]]; then
-            echo "Error: interface $interface does not exist"
+
+    *)
+        # Check whether the specified interface exists
+        if [[ ! -d "/sys/class/net/$interface" ]]; then
+            echo "Error: Interface '$interface' does not exist."
+            exit 1
+        fi
+
+        if [[ "$interface" == "lo" ]]; then
+            echo "Error: Cannot configure the loopback interface."
             exit 1
         fi
         ;;
 esac
 
-if [[ -n "$interface" ]]; then
-    read -r -p "Are you sure you want to configure interface $interface with IP address 192.168.2.1/24? (y/n): " answer
-    if [[ "$answer" == "y" ]]; then
-        sudo netplan set "ethernets.${interface}.addresses=[192.168.2.1/24]"
-        sudo netplan set "ethernets.${interface}.dhcp4=false"
-        sudo netplan set "ethernets.${interface}.nameservers.addresses=[192.168.2.10]"
-        sudo netplan set "ethernets.${interface}.nameservers.search=[~halcyon.internal]"
-        sudo netplan apply
-    else
-        echo "Process has been canceled."
-        exit 1
-    fi
-else  # Fails if automatic detection doesn't find an interface
-    echo -e "No unconfigured interface could be found. You may view the current configuration with: \n ip -br addr"
+echo "Selected interface: $interface"
+echo "IP address: $ip_address"
+echo "DNS server: $DNS_SERVER"
+echo "DNS domain: $DNS_DOMAIN"
+echo
+
+read -r -p "Apply this network configuration? (y/n): " answer
+
+if [[ "$answer" != "y" ]]; then
+    echo "Process has been canceled."
+    exit 1
 fi
+
+sudo netplan set "ethernets.${interface}.addresses=[$ip_address]"
+sudo netplan set "ethernets.${interface}.dhcp4=false"
+sudo netplan set "ethernets.${interface}.nameservers.addresses=[$DNS_SERVER]"
+sudo netplan set "ethernets.${interface}.nameservers.search=[$DNS_DOMAIN]"
+
+sudo netplan generate
+sudo netplan apply
+
+echo "Network configuration applied."
+ip -br addr show dev "$interface"
