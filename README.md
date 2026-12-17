@@ -29,8 +29,8 @@ This lab uses Oracle VirtualBox for virtualization. Each VM is configured with a
 - Automated Zabbix frontend configuration
 - Infrastructure monitoring of Linux systems (in progress)
 
-## Planned Capabilities
+## In Progress
 
 - Infrastructure monitoring of Windows systems
 - More streamlined bootstrap process/fewer manual steps
-- Complete setup documentation
+- Full setup documentation
