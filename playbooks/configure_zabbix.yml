@@ -111,3 +111,31 @@
             ip: 192.168.2.10
             dns: ""
             port: "10050"
+
+    - name: Monitor intranet availability
+      community.zabbix.zabbix_httptest:
+        host_name: linux01
+        name: Halcyon intranet
+        params:
+          interval: 1m
+          enabled: true
+          steps:
+            - name: Check homepage
+              url: http://intranet.halcyon.internal/
+              status_codes:
+                - 200
+        state: present
+
+    - name: Monitor internal DNS resolution
+      community.zabbix.zabbix_item:
+        host_name: Zabbix server
+        name: Internal DNS resolution
+        params:
+          type: zabbix_agent
+          key: "net.dns[192.168.2.10,intranet.halcyon.internal,A]"
+          value_type: numeric_unsigned
+          interval: 1m
+          interface:
+            main: true
+          enabled: true
+        state: present
