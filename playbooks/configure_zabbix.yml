@@ -112,30 +112,58 @@
             dns: ""
             port: "10050"
 
-    - name: Monitor intranet availability
-      community.zabbix.zabbix_httptest:
-        host_name: linux01
-        name: Halcyon intranet
-        params:
-          interval: 1m
-          enabled: true
-          steps:
-            - name: Check homepage
-              url: http://intranet.halcyon.internal/
-              status_codes:
-                - 200
-        state: present
+    - name: Configure intranet monitoring
+      block:
+        - name: Monitor intranet availability
+          community.zabbix.zabbix_httptest:
+            host_name: linux01
+            name: "{{ intranet_scenario_name }}"
+            params:
+              interval: 1m
+              enabled: true
+              steps:
+                - name: Check homepage
+                  url: http://intranet.halcyon.internal/
+                  status_codes:
+                    - 200
+            state: present
 
-    - name: Monitor internal DNS resolution
-      community.zabbix.zabbix_item:
-        host_name: Zabbix server
-        name: Internal DNS resolution
-        params:
-          type: zabbix_agent
-          key: "net.dns[192.168.2.10,intranet.halcyon.internal,A]"
-          value_type: numeric_unsigned
-          interval: 1m
-          interface:
-            main: true
-          enabled: true
-        state: present
+        - name: Alert when intranet becomes unavailable
+          community.zabbix.zabbix_trigger:
+            host_name: linux01
+            name: Halcyon intranet unavailable
+            params:
+              expression: "last(/linux01/web.test.fail[{{ intranet_scenario_name }}])<>0"
+              severity: average
+            state: present
+
+      vars:
+        intranet_scenario_name: "Halcyon intranet"
+
+    - name: Configure internal DNS monitoring
+      block:
+        - name: Monitor internal DNS resolution
+          community.zabbix.zabbix_item:
+            host_name: "Zabbix server"
+            name: Internal DNS resolution
+            params:
+              type: zabbix_agent
+              key: "{{ dns_item_key }}"
+              value_type: numeric_unsigned
+              interval: 1m
+              interface:
+                main: true
+              enabled: true
+            state: present
+
+        - name: Alert when internal DNS resolution fails
+          community.zabbix.zabbix_trigger:
+            host_name: "Zabbix server"
+            name: Internal DNS resolution failed
+            params:
+              expression: "last(/Zabbix server/{{ dns_item_key }})=0"
+              severity: high
+            state: present
+
+      vars:
+        dns_item_key: "net.dns[192.168.2.10,intranet.halcyon.internal,A]"
