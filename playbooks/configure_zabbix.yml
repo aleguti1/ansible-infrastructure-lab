@@ -167,3 +167,31 @@
 
       vars:
         dns_item_key: "net.dns[192.168.2.10,intranet.halcyon.internal,A]"
+
+    - name: Configure LDAP monitoring
+      block:
+        - name: Monitor LDAP availability
+          community.zabbix.zabbix_item:
+            host_name: dc01
+            name: LDAP service is running
+            params:
+              type: simple_check
+              key: "{{ ldap_item_key }}"
+              value_type: numeric_unsigned
+              interval: 1m
+              interface:
+                main: true
+              enabled: true
+            state: present
+
+        - name: Alert when LDAP becomes unavailable
+          community.zabbix.zabbix_trigger:
+            host_name: dc01
+            name: LDAP service is down
+            params:
+              expression: "max(/dc01/{{ ldap_item_key }},#3)=0"
+              severity: average
+            state: present
+
+      vars:
+        ldap_item_key: "net.tcp.service[ldap,192.168.2.10]"
