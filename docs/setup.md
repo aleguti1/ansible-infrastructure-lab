@@ -15,9 +15,51 @@ This guide will explain how you can set up and host this project on your persona
 This guide requires a computer with an x86-64 (AMD or Intel) processor running Windows, Linux, or macOS. Since it uses x86-64 operating system images, it is not intended for ARM-based processors, such as Apple Silicon Macs.
 
 Your computer should have sufficient CPU cores, RAM, and storage space for each VM to run simultaneously. Additionally, an internet connection is required to clone the GitHub repository and install necessary packages.
-### Installing VirtualBox
 
-This project uses several virtual machines and could potentially work with different hypervisors, though this guide focuses exclusively on Oracle VirtualBox, which you may download [here.](https://www.virtualbox.org/wiki/Downloads) This lab was tested using version `7.2.20r175154` on Linux. Different versions of VirtualBox may have different interfaces but should nevertheless include all the necessary functionality.
+### Host Software Requirements
+
+The following software is required on your host computer. Commands in this section should be run in PowerShell on Windows, or in your terminal on Linux/macOS.
+
+#### VirtualBox
+
+This project uses Oracle VirtualBox to provision and run its virtual machines. You may download it [here](https://www.virtualbox.org/wiki/Downloads).
+
+This lab was primarily tested using version `7.2.20r175154` on Linux.
+
+Make sure you can access VirtualBox's command-line interface by running:
+
+```bash
+VBoxManage --version
+```
+#### Python 3
+
+The VM provisioning script requires Python 3. If you do not already have Python installed, you may download it [here](https://www.python.org/downloads/) or use your operating system's package manager.
+
+No additional Python packages are required.
+
+To check your Python version:
+
+**Linux/macOS:**
+```bash
+python3 --version
+```
+
+**Windows (PowerShell):**
+```powershell
+py --version
+```
+
+#### OpenSSH Client
+
+During the setup process, you will use SSH to access the VMs and SCP to transfer files to them.
+
+Check whether OpenSSH is installed:
+```bash
+ssh -V
+```
+
+If you are using Windows and do not have OpenSSH installed, follow [these instructions](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse) to install the OpenSSH Client.
+
 ## Setup
 After VirtualBox is successfully installed, you will need to create and configure each VM.
 ### Downloading ISO Files
